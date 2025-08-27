@@ -1,0 +1,58 @@
+import "server-only"
+import { 
+    Account,
+    Client,
+    Databases,
+    Storage,
+    Models,
+    type Account as accountType,
+    type Databases as databasesType,
+    type Storage as storageType,
+    type Users as usersType
+ } from "node-appwrite"
+
+import { getCookie } from "hono/cookie"
+import { createMiddleware } from "hono/factory"
+
+import { AUTH_COOKIE } from "@/features/auth/constants"
+
+type AdditionalContext = {
+    Variables : {
+        account : accountType,
+        databases : databasesType,
+        storage : storageType,
+        users : usersType,
+        user : Models.User<Models.Preferences>
+    }
+}
+
+export const sessionMiddleware = createMiddleware<AdditionalContext>(
+    async(c, next) => {
+        const client = new Client()
+            .setEndpoint(process.env.NEXT_PUBLIC_APPWRITE_ENDPOINT!)
+            .setProject(process.env.NEXT_PUBLIC_APPWRITE_PROJECT!)
+
+        const session = getCookie(c, AUTH_COOKIE) // read cookie
+        if(!session){
+            return c.json({error : "Unauthorized"}, 401)
+        }
+
+        client.setSession(session)
+
+        const account = new Account(client)
+        const databases = new Databases(client)
+        const storage = new Storage(client) // these are sdks
+
+        const user = await account.get() // this is result 
+
+        c.set("account", account)
+        c.set("databases", databases)
+        c.set("storage", storage)
+        c.set("user", user)
+
+        await next()
+    }
+)
+
+
+// session based sdk inside middleware to make it less powerful to let go use of session key from process.env

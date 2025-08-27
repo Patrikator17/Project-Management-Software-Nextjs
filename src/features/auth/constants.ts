@@ -1,0 +1,1 @@
+export const AUTH_COOKIE = "pat-p-man-session"
